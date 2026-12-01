@@ -484,18 +484,14 @@ func TestEdit(t *testing.T) {
 
 		// --- Pipe operations ---
 		{
-			caseName: "pipe with index set",
+			caseName: "pipe before an index is an unsupported edit query",
 			n: Map{
 				"users": Array{
 					Map{"name": StringValue("one"), "class": StringValue("A")},
 				},
 			},
-			expr: `.users[] | [0].name = "ONE"`,
-			want: Map{
-				"users": Array{
-					Map{"name": StringValue("ONE"), "class": StringValue("A")},
-				},
-			},
+			expr:   `.users[] | [0].name = "ONE"`,
+			errstr: `syntax error: unsupported edit query: | [0].name`,
 		},
 
 		// --- Deep nested Array write-back (mutations through value-typed Arrays) ---
@@ -1601,11 +1597,6 @@ func TestEdit(t *testing.T) {
 			expr:     `.items[1:2].x = 1`,
 			errstr:   `cannot index object with [1:2]`,
 		}, {
-			caseName: "slurp left.Exec error propagates up",
-			n:        Map{"items": Array{Map{"k": NumberValue(1), "z": Map{"k": NumberValue(2)}}}},
-			expr:     `.items[..k == 1] | .[0].x = 1`,
-			errstr:   `..k returns more than one value [1 2]`,
-		}, {
 			caseName: "[] as the last step sets each element like a trailing .",
 			n:        Map{"items": Array{NumberValue(1), Nil}},
 			expr:     `.items[] = "new"`,
@@ -2567,40 +2558,88 @@ func TestEdit(t *testing.T) {
 			expr:     `.a | .[0] ^?`,
 			errstr:   `syntax error: unsupported edit query: | .[0]`,
 		}, {
-			caseName: "two steps after a pipe write through the collected containers",
+			caseName: "two steps after a pipe are an unsupported edit query",
 			n:        Map{"a": Array{Map{"x": NumberValue(1)}, Map{"x": NumberValue(2)}}},
 			expr:     `.a[] | .[].x = 9`,
-			want:     Map{"a": Array{Map{"x": NumberValue(9)}, Map{"x": NumberValue(9)}}},
+			errstr:   `syntax error: unsupported edit query: | .[].x`,
 		}, {
-			caseName: "a walk after a pipe edits the document",
+			caseName: "a walk after a pipe is an unsupported edit query",
 			n:        Map{"a": Array{Map{"x": NumberValue(1)}}},
 			expr:     `.a | ..x = 9`,
-			want:     Map{"a": Array{Map{"x": NumberValue(9)}}},
+			errstr:   `syntax error: unsupported edit query: | ..x`,
 		}, {
-			caseName: "a walk after a pipe deletes from the document",
+			caseName: "a walk delete after a pipe is an unsupported edit query",
 			n:        Map{"a": Array{Map{"x": NumberValue(1)}}},
 			expr:     `.a | ..x ^?`,
-			want:     Map{"a": Array{Map{}}},
+			errstr:   `syntax error: unsupported edit query: | ..x`,
 		}, {
-			caseName: "a walk and a trailing dot after a pipe edits the document",
+			caseName: "a walk and a trailing dot after a pipe is an unsupported edit query",
 			n:        Map{"a": Array{Map{"x": NumberValue(1)}}},
 			expr:     `.a | ..x. = 9`,
-			want:     Map{"a": Array{Map{"x": NumberValue(9)}}},
+			errstr:   `syntax error: unsupported edit query: | ..x.`,
 		}, {
-			caseName: "a numeric walk after a pipe edits keys named 0 in the document",
+			caseName: "a numeric walk after a pipe is an unsupported edit query",
 			n:        Map{"a": Map{"0": NumberValue(1), "b": Map{"0": NumberValue(2)}}},
 			expr:     `.a | ..0 = 9`,
-			want:     Map{"a": Map{"0": NumberValue(9), "b": Map{"0": NumberValue(9)}}},
+			errstr:   `syntax error: unsupported edit query: | ..0`,
 		}, {
 			caseName: "a pipe right after a pipe is an empty expression",
 			n:        Map{"a": NumberValue(1)},
 			expr:     `.a | | = 9`,
 			errstr:   `syntax error: empty expression: ".a | | = 9"`,
 		}, {
-			caseName: "an unsupported step after a pipe is reported as the step",
+			caseName: "a method after a pipe is reported with the pipe",
 			n:        Map{"a": Array{NumberValue(1)}},
 			expr:     `.a | sort() = 9`,
+			errstr:   `syntax error: unsupported edit query: | sort()`,
+		}, {
+			caseName: "a method before a pipe is reported as the method",
+			n:        Map{"a": Array{Map{"x": NumberValue(1)}}},
+			expr:     `.a.sort() | .b | .[0].x = 9`,
 			errstr:   `syntax error: unsupported edit query: sort()`,
+		}, {
+			caseName: "a delete through a pipe is rejected before it duplicates an element",
+			n:        Map{"a": Array{Map{"x": NumberValue(1)}, Map{"x": NumberValue(2)}}},
+			expr:     `.a | .[0][0] ^?`,
+			errstr:   `syntax error: unsupported edit query: | .[0][0]`,
+		}, {
+			caseName: "a set through a pipe is rejected before it is lost",
+			n:        Map{"a": Array{Map{"x": NumberValue(1)}}},
+			expr:     `.a | .[0][5] = 9`,
+			errstr:   `syntax error: unsupported edit query: | .[0][5]`,
+		}, {
+			caseName: "the first of two pipes is reported with what follows it",
+			n:        Map{"a": Array{Map{"x": NumberValue(1)}}},
+			expr:     `.a | .b | .[0].x = 9`,
+			errstr:   `syntax error: unsupported edit query: | .b | .[0].x`,
+		}, {
+			caseName: "a pipe behind sort is reported as sort",
+			n:        Map{"a": Array{Map{"k": NumberValue(2)}, Map{"k": NumberValue(1)}}},
+			expr:     `.a.sort(.k) | .[0][0].k = 9`,
+			errstr:   `syntax error: unsupported edit query: sort(".k")`,
+		}, {
+			caseName: "a pipe behind count is reported as count",
+			n:        Map{"a": Array{Map{"k": NumberValue(1)}}},
+			expr:     `.a.count() | ..k = 9`,
+			errstr:   `syntax error: unsupported edit query: count()`,
+		}, {
+			caseName: "a pipe inside a selector is only read",
+			n: Map{"a": Array{
+				Map{"b": Array{NumberValue(1)}, "c": NumberValue(0)},
+				Map{"b": Array{}, "c": NumberValue(0)},
+				Map{"b": StringValue("s"), "c": NumberValue(0)},
+			}},
+			expr: `.a[.b[] | count()].c = 1`,
+			want: Map{"a": Array{
+				Map{"b": Array{NumberValue(1)}, "c": NumberValue(1)},
+				Map{"b": Array{}, "c": NumberValue(0)},
+				Map{"b": StringValue("s"), "c": NumberValue(0)},
+			}},
+		}, {
+			caseName: "a group after a pipe is reported flattened",
+			n:        Map{"a": Array{Map{"b": Map{"c": NumberValue(0)}}}},
+			expr:     `.a | (.b).c = 1`,
+			errstr:   `syntax error: unsupported edit query: | .b.c`,
 		}, {
 			caseName: "first() alone after a pipe is an unsupported edit query",
 			n:        Map{"a": Array{NumberValue(1)}},
@@ -3643,8 +3682,15 @@ func TestEditDocExamples(t *testing.T) {
 		{caseName: "one step after a pipe", input: `{"a": [1]}`, expr: `.a | .[0] = 9`, errstr: `syntax error: unsupported edit query: | .[0]`},
 		{caseName: "pipe with a final []", input: `{"a": [1]}`, expr: `.a | .[] = 9`, errstr: `syntax error: unsupported edit query: | .[]`},
 		{caseName: "group with a pipe and a final []", input: `{"a": [1]}`, expr: `(.a | .[]) = 9`, errstr: `syntax error: unsupported edit query: | .[]`},
-		{caseName: "two steps after a pipe", input: `{"a": [{"x": 1}]}`, expr: `.a[] | .[].x = 9`, want: `{"a": [{"x": 9}]}`},
-		{caseName: "a walk after a pipe", input: `{"a": [{"x": 1}]}`, expr: `.a | ..x = 9`, want: `{"a": [{"x": 9}]}`},
+		{caseName: "two steps after a pipe", input: `{"a": [{"x": 1}]}`, expr: `.a[] | .[].x = 9`, errstr: `syntax error: unsupported edit query: | .[].x`},
+		{caseName: "a walk after a pipe", input: `{"a": [{"x": 1}]}`, expr: `.a | ..x = 9`, errstr: `syntax error: unsupported edit query: | ..x`},
+		{caseName: "a select without a pipe edits every match", input: `{"a": [{"x": 1, "y": 0}, {"x": 2, "y": 0}, {"x": 1, "y": 0}]}`, expr: `.a[.x == 1].y = 9`, want: `{"a": [{"x": 1, "y": 9}, {"x": 2, "y": 0}, {"x": 1, "y": 9}]}`},
+		{caseName: "the first match of a select after a pipe", input: `{"a": [{"x": 1, "y": 0}, {"x": 2, "y": 0}, {"x": 1, "y": 0}]}`, expr: `.a[.x == 1] | .[0].y = 9`, errstr: `syntax error: unsupported edit query: | .[0].y`},
+		{caseName: "a step after a select applies to each match", input: `{"a": [{"x": 1, "y": 0}, {"x": 2, "y": 0}, {"x": 1, "y": 0}]}`, expr: `.a[.x == 1][0].y = 9`, want: `{"a": [{"0": {"y": 9}, "x": 1, "y": 0}, {"x": 2, "y": 0}, {"0": {"y": 9}, "x": 1, "y": 0}]}`},
+		{caseName: "the path without a pipe", input: `{"a": [{"x": 1}]}`, expr: `.a[].x = 9`, want: `{"a": [{"x": 9}]}`},
+		{caseName: "a walk without a pipe", input: `{"a": [{"x": 1}]}`, expr: `.a..x = 9`, want: `{"a": [{"x": 9}]}`},
+		{caseName: "the first unsupported step is reported", input: `{"a": [{"x": 1}]}`, expr: `.a.sort() | .[0].x = 9`, errstr: `syntax error: unsupported edit query: sort()`},
+		{caseName: "a pipe inside a selector", input: `{"a": [{"b": [1], "c": 0}, {"b": {"k": 1}, "c": 0}, {"b": [], "c": 0}, {"b": "s", "c": 0}]}`, expr: `.a[.b[] | count()].c = 1`, want: `{"a": [{"b": [1], "c": 1}, {"b": {"k": 1}, "c": 1}, {"b": [], "c": 0}, {"b": "s", "c": 0}]}`},
 		{caseName: "bare dot before an index", input: `[1]`, expr: `.[0] = 9`, want: `[9]`},
 		{caseName: "trailing bare dot after a key", input: `{"a": 1}`, expr: `.a. = 9`, want: `{"a": 9}`},
 		{caseName: "trailing bare dot after a walk", input: `{"b": 1, "c": {"b": 2}}`, expr: `..b. ^?`, want: `{"c": {}}`},

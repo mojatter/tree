@@ -13,7 +13,7 @@ import (
 
 // Edit parses the edit expression and applies it to the node tree.
 // The RHS after "=" or "+=" is parsed as YAML; on error, matches edited before the failing one stay edited.
-// A step the edit cannot write through, such as a method other than first() and last(), is a syntax error, and so is a single step other than ..key after a pipe.
+// A step the edit cannot write through, such as a pipe or a method other than first() and last(), is a syntax error.
 func Edit(pn *Node, expr string) error {
 	q, op, right, err := parseEdit(expr)
 	if err != nil {
@@ -69,21 +69,20 @@ func editStep(n Node, q Query) (Query, error) {
 	return iq.editIndex(), nil
 }
 
-// editPath flattens groups without a pipe and rejects a step the edit cannot write through, before any data is read.
-// Steps before the last pipe are only read, so only the steps after it are checked; a trailing pipe, as in |=, is a step.
-// After a pipe, one step other than ..key is rejected too, since it would write into the array the pipe collects.
+// editPath flattens groups without a pipe and rejects the first step the edit cannot write through, before any data is read.
+// A pipe is rejected with what follows it, as it collects its input into an array that is not part of the document.
 // A final [], select or slice gets a . appended, so .a[] = x edits like .a[]. = x.
 func editPath(q Query) (FilterQuery, error) {
 	fq := flattenGroups(q)
-	p := lastPipe(fq[:max(len(fq)-1, 0)])
-	seg := dropNopSteps(fq[p+1:])
+	seg := dropNopSteps(fq)
 	for i, s := range seg {
+		if isSlurpQuery(s) {
+			p := slices.IndexFunc(fq, isSlurpQuery)
+			return nil, fmt.Errorf("syntax error: unsupported edit query: %s", strings.TrimSpace(fq[p:].String()))
+		}
 		if !canEditStep(s, i == len(seg)-1) {
 			return nil, errUnsupportedEditQuery(s)
 		}
-	}
-	if _, walk := seg[0].(WalkQuery); p >= 0 && !walk && (len(seg) < 2 || isNopQuery(seg[1])) {
-		return nil, fmt.Errorf("syntax error: unsupported edit query: %s", strings.TrimSpace(fq[p:].String()))
 	}
 	if len(fq) > 0 && isEachStep(fq[len(fq)-1]) {
 		fq = append(fq, NopQuery{})
@@ -99,23 +98,13 @@ func flattenGroups(q Query) FilterQuery {
 	}
 	flat := make(FilterQuery, 0, len(fq))
 	for _, s := range fq {
-		if g, ok := s.(FilterQuery); ok && lastPipe(g) < 0 {
+		if g, ok := s.(FilterQuery); ok && !slices.ContainsFunc(g, isSlurpQuery) {
 			flat = append(flat, flattenGroups(g)...)
 			continue
 		}
 		flat = append(flat, s)
 	}
 	return flat
-}
-
-// lastPipe returns the index of the last pipe in fq, or -1.
-func lastPipe(fq FilterQuery) int {
-	for i, q := range slices.Backward(fq) {
-		if isSlurpQuery(q) {
-			return i
-		}
-	}
-	return -1
 }
 
 // canEditStep reports whether an edit can write through q, as the last step when last is true.
@@ -205,26 +194,9 @@ func editQuery(pn *Node, q Query, op string, v Node) error {
 // with write-back, so that mutations to Array nodes (value types)
 // propagate back to their parents without wrapping the entire tree.
 func execForEdit(pn *Node, fq FilterQuery, op string, v Node) error {
-	l := len(fq)
-	if l == 0 {
+	if len(fq) == 0 {
 		return nil
 	}
-	// Split at SlurpQuery (pipe) if present among intermediate steps; pipes first, so a lone . next to one is kept.
-	for i, q := range fq[:l-1] {
-		if isSlurpQuery(q) {
-			left := FilterQuery(fq[:i])
-			right := FilterQuery(fq[i+1:])
-
-			results, err := left.Exec(*pn)
-			if err != nil {
-				return err
-			}
-
-			var slurped Node = Array(results)
-			return execForEdit(&slurped, right, op, v)
-		}
-	}
-
 	if fq = dropNopSteps(fq); len(fq) == 1 {
 		return editQuery(pn, fq[0], op, v)
 	}

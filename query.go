@@ -393,7 +393,7 @@ func (qs FilterQuery) String() string {
 	out := ""
 	for _, q := range qs {
 		s := q.String()
-		if g, ok := q.(FilterQuery); ok && lastPipe(g) >= 0 {
+		if g, ok := q.(FilterQuery); ok && slices.ContainsFunc(g, isSlurpQuery) {
 			s = "(" + s + ")" // a group with a pipe would otherwise pipe the steps after it
 		}
 		if strings.HasSuffix(out, ".") && strings.HasPrefix(s, ".") {
