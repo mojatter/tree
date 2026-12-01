@@ -310,6 +310,13 @@ func walk(n Node, lastKeys []any, fn WalkFunc) error {
 	}
 
 	u := unwrapAny(n)
+	switch p := u.(type) { // unwrapAny leaves a non-nil *Array or *Map as is
+	case *Array:
+		u = *p
+	case *Map:
+		u = *p
+	}
+	// The Array and Map cases visit a Go nil as Nil and keys in order, as Array.Each and Map.Each do.
 	switch x := u.(type) {
 	case Array:
 		for i, v := range x {

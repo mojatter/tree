@@ -400,13 +400,26 @@ func TestWalkVisits(t *testing.T) {
 			root:     Any{Array{ToValue(1)}},
 			want:     []visit{{[]any{}, Any{Array{ToValue(1)}}}, {[]any{0}, ToValue(1)}},
 		}, {
-			caseName: "non-nil *Map is descended through Each",
+			caseName: "non-nil *Map is descended",
 			root:     &Map{"a": ToValue(1)},
 			want:     []visit{{[]any{}, &Map{"a": ToValue(1)}}, {[]any{"a"}, ToValue(1)}},
 		}, {
-			caseName: "non-nil *Array is descended through Each",
+			caseName: "non-nil *Array is descended",
 			root:     &Array{ToValue(1), nil},
 			want:     []visit{{[]any{}, &Array{ToValue(1), nil}}, {[]any{0}, ToValue(1)}, {[]any{1}, Nil}},
+		}, {
+			caseName: "*Map and *Array pointing to nil have no children",
+			root:     Array{new(Map), new(Array)},
+			want:     []visit{{[]any{}, Array{new(Map), new(Array)}}, {[]any{0}, new(Map)}, {[]any{1}, new(Array)}},
+		}, {
+			caseName: "*Map children are visited in key order",
+			root:     Array{&Map{"b": ToValue(2), "a": nil}},
+			want: []visit{
+				{[]any{}, Array{&Map{"b": ToValue(2), "a": nil}}},
+				{[]any{0}, &Map{"b": ToValue(2), "a": nil}},
+				{[]any{0, "a"}, Nil},
+				{[]any{0, "b"}, ToValue(2)},
+			},
 		}, {
 			caseName: "an error from fn in an Array stops the walk",
 			root:     Array{ToValue(1), ToValue(2), ToValue(3)},
@@ -681,6 +694,11 @@ func BenchmarkWalk(b *testing.B) {
 	for i := range items {
 		items[i] = Map{"id": ToValue(i), "name": ToValue("item"), "ok": ToValue(true)}
 	}
+	itemsPtr := make(Array, len(items))
+	for i, v := range items {
+		m := v.(Map)
+		itemsPtr[i] = &m
+	}
 	testCases := []struct {
 		caseName string
 		n        Node
@@ -689,6 +707,7 @@ func BenchmarkWalk(b *testing.B) {
 		{caseName: "array200", n: items},
 		{caseName: "storeAny", n: wrapAny(store)},
 		{caseName: "array200Any", n: wrapAny(items)},
+		{caseName: "array200Ptr", n: itemsPtr},
 	}
 	for _, tc := range testCases {
 		b.Run(tc.caseName, func(b *testing.B) {

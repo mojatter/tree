@@ -291,6 +291,11 @@ func TestQuery(t *testing.T) {
 			q:        WalkQuery("k"),
 			n:        Map{"a": nil, "b": Map{"k": ToValue(1)}, "c": Array{nil, Any{}}},
 			want:     []Node{ToValue(1)},
+		}, {
+			caseName: "walk: *Map and *Array children are descended",
+			q:        WalkQuery("a"),
+			n:        Array{&Map{"a": ToValue(1)}, &Array{Map{"a": ToValue(2)}}},
+			want:     []Node{ToValue(1), ToValue(2)},
 		},
 	}
 	for _, tc := range testCases {
