@@ -111,7 +111,6 @@ type Node interface {
 // EditorNode is an interface that defines the methods to edit this node.
 type EditorNode interface {
 	Node
-	Append(v Node) error
 	Set(key any, v Node) error
 	Delete(key any) error
 }
@@ -262,9 +261,8 @@ func (n Array) Find(expr string) ([]Node, error) {
 }
 
 // Append appends v to *n.
-func (n *Array) Append(v Node) error {
+func (n *Array) Append(v Node) {
 	*n = append(*n, v)
-	return nil
 }
 
 // Set sets v to n[key], growing n as needed; indexes of 1<<24 or more are rejected.
@@ -401,11 +399,6 @@ func (n Map) Values() []Node {
 		values[i] = orNil(n[k])
 	}
 	return values
-}
-
-// Append returns an error.
-func (n Map) Append(v Node) error {
-	return errAppend(n)
 }
 
 // Set sets v to n[key]; a nil Map fails, even when called through a *Map, while Edit allocates the Map a *Map points to.
