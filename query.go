@@ -439,8 +439,8 @@ var _ EditorQuery = (WalkQuery)("")
 func (q WalkQuery) Exec(root Node) ([]Node, error) {
 	key := string(q)
 	var r []Node
-	// NOTE: Walk returns no error.
-	_ = Walk(root, func(n Node, keys []any) error {
+	// NOTE: fn returns no error; nil keys skip building the keys of each node.
+	_ = walk(orNil(root), nil, func(n Node, _ []any) error {
 		if n.Has(key) {
 			r = append(r, orNil(n.Get(key)))
 		}

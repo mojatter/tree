@@ -300,7 +300,7 @@ func Walk(n Node, fn WalkFunc) error {
 	return walk(orNil(n), []any{}, fn)
 }
 
-// walk calls fn for n with lastKeys, then walks each child with a fresh copy of lastKeys plus the child's key.
+// walk calls fn for n with lastKeys, then walks each child with a fresh copy of lastKeys plus the child's key, or nil keys if lastKeys is nil.
 func walk(n Node, lastKeys []any, fn WalkFunc) error {
 	if err := fn(n, lastKeys); err != nil {
 		if err == SkipWalk {
@@ -310,6 +310,13 @@ func walk(n Node, lastKeys []any, fn WalkFunc) error {
 	}
 
 	u := unwrapAny(n)
+	switch p := u.(type) { // unwrapAny leaves a non-nil *Array or *Map as is
+	case *Array:
+		u = *p
+	case *Map:
+		u = *p
+	}
+	// The Array and Map cases visit a Go nil as Nil and keys in order, as Array.Each and Map.Each do.
 	switch x := u.(type) {
 	case Array:
 		for i, v := range x {
@@ -336,8 +343,11 @@ func walk(n Node, lastKeys []any, fn WalkFunc) error {
 	})
 }
 
-// childKeys returns a new slice of lastKeys followed by key, with len == cap.
+// childKeys returns a new slice of lastKeys followed by key, with len == cap, or nil if lastKeys is nil.
 func childKeys(lastKeys []any, key any) []any {
+	if lastKeys == nil {
+		return nil
+	}
 	keys := make([]any, len(lastKeys)+1)
 	copy(keys, lastKeys)
 	keys[len(lastKeys)] = key
