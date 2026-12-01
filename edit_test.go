@@ -58,7 +58,6 @@ func (nilScalarNode) IsNil() bool { return true }
 // leafEditorNode is a custom EditorNode holding a scalar or null, which rejects every edit.
 type leafEditorNode struct{ Node }
 
-func (leafEditorNode) Append(Node) error   { return errors.New("leaf append") }
 func (leafEditorNode) Set(any, Node) error { return errors.New("leaf set") }
 func (leafEditorNode) Delete(any) error    { return errors.New("leaf delete") }
 

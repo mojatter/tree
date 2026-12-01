@@ -502,13 +502,12 @@ func TestNodeFind(t *testing.T) {
 	}
 }
 
-func TestEditorNodeAppend(t *testing.T) {
+func TestArrayAppend(t *testing.T) {
 	testCases := []struct {
 		caseName string
-		n        EditorNode
+		n        *Array
 		values   []Node
-		want     EditorNode
-		errstr   string
+		want     *Array
 	}{
 		{
 			caseName: "Array",
@@ -516,36 +515,19 @@ func TestEditorNodeAppend(t *testing.T) {
 			values:   []Node{StringValue("2"), BoolValue(true)},
 			want:     &Array{NumberValue(1), StringValue("2"), BoolValue(true)},
 		}, {
-			caseName: "Map rejected",
-			n:        Map{},
+			caseName: "nil Array",
+			n:        new(Array),
 			values:   []Node{StringValue("2")},
-			errstr:   "cannot append to object",
+			want:     &Array{StringValue("2")},
 		},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.caseName, func(t *testing.T) {
-			var err error
 			for _, value := range tc.values {
-				err = tc.n.Append(value)
-				if err != nil {
-					break
-				}
+				tc.n.Append(value)
 			}
-			if tc.errstr != "" {
-				if err == nil {
-					t.Fatal("no error")
-				}
-				if err.Error() != tc.errstr {
-					t.Errorf("got %s; want %s", err.Error(), tc.errstr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := tc.n
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("got %v; want %v", got, tc.want)
+			if !reflect.DeepEqual(tc.n, tc.want) {
+				t.Errorf("got %v; want %v", tc.n, tc.want)
 			}
 		})
 	}
