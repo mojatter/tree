@@ -3,6 +3,7 @@
 // entry applies the rule to every node matched by the query; [Validate]
 // joins all violations via errors.Join so one call surfaces every
 // failure.
+// The package is not a JSON Schema implementation.
 //
 // This comment is an API overview. Extended scenarios — the nested
 // bookstore example, the filter-query caveat, the full YAML spec

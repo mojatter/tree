@@ -6,11 +6,11 @@
 [![Report Card](https://goreportcard.com/badge/github.com/mojatter/tree)](https://goreportcard.com/report/github.com/mojatter/tree)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Tree is a simple structure for dealing with dynamic or unknown JSON/YAML in Go.
+Tree reads, queries and edits JSON or YAML of unknown structure in Go as one tree of `Node` values.
 
 ## Table of Contents
 
-- [Features](#features)
+- [Why tree?](#why-tree)
 - [Road to 1.0](#road-to-10)
 - [Syntax](#syntax)
 - [Marshal and Unmarshal](#marshal-and-unmarshal)
@@ -24,14 +24,13 @@ Tree is a simple structure for dealing with dynamic or unknown JSON/YAML in Go.
 - [Contributing](#contributing)
 - [Third-party library licenses](#third-party-library-licenses)
 
-## Features
+## Why tree?
 
-- Parses json/yaml of unknown structure to get to nodes with fluent interface.
-- Syntax similar to Go standard and map and slice.
-- Find function can be specified the [Query](#query) expression with [built-in methods](#built-in-methods).
-- Edit function can be specified the [Edit](#edit) expression.
-- Validate tree.Node against query-keyed rule sets via the [schema](docs/schema.md) subpackage.
-- Bundled 'tq' that is a portable command-line JSON/YAML processor.
+- One `Node` type for JSON and YAML: decode either into the same `Map` and `Array`, then write it back as either.
+- One query language for reading, editing and validating: [`Find`](#find) with [built-in methods](#built-in-methods) and the [schema](docs/schema.md) package take the same queries, [`Edit`](#edit) writes through their [paths](docs/query.md#paths), and [`tq`](#tq) runs queries and edits from the command line.
+- The library packages import nothing outside the standard library but `go.yaml.in/yaml/v3`; the other requirements in go.mod are for `tq`.
+
+Tree is not a jq implementation, and its queries differ from jq in [places](docs/query.md#deviations). [gojq](https://github.com/itchyny/gojq) implements the jq language, and [gjson](https://github.com/tidwall/gjson) and [sjson](https://github.com/tidwall/sjson) get and set paths on JSON bytes. Tree fits when Go code holds JSON or YAML of unknown structure as values to read, query, edit and validate.
 
 ## Road to 1.0
 
@@ -395,7 +394,7 @@ func ExampleEdit() {
 The [schema](docs/schema.md) subpackage validates tree.Node structures
 against a set of rules keyed by tree queries. Each `(query, rule)`
 entry runs the rule on every matched node; errors from all rules are
-collected and joined.
+collected and joined. The package is not a JSON Schema implementation.
 
 ```go
 err := schema.Validate(doc, schema.QueryRules{
