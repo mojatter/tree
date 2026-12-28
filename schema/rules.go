@@ -195,10 +195,13 @@ func (r String) Validate(n tree.Node, q string) error {
 
 // Int matches an integer-valued number (fractional values are
 // rejected). tree stores numbers as float64, so "is integer" is
-// checked by comparing the value with its truncation.
+// checked by comparing the value with its truncation. Min and Max are
+// inclusive. All specified bounds apply independently.
 type Int struct {
-	Min *int64
-	Max *int64
+	Min          *int64
+	Max          *int64
+	ExclusiveMin *int64
+	ExclusiveMax *int64
 }
 
 // Validate implements Rule.
@@ -231,13 +234,22 @@ func (r Int) Validate(n tree.Node, q string) error {
 	if r.Max != nil && i > *r.Max {
 		return fmt.Errorf("%s: value %d greater than max %d", q, i, *r.Max)
 	}
+	if r.ExclusiveMin != nil && i <= *r.ExclusiveMin {
+		return fmt.Errorf("%s: value %d not greater than exclusiveMin %d", q, i, *r.ExclusiveMin)
+	}
+	if r.ExclusiveMax != nil && i >= *r.ExclusiveMax {
+		return fmt.Errorf("%s: value %d not less than exclusiveMax %d", q, i, *r.ExclusiveMax)
+	}
 	return nil
 }
 
 // Float matches any number with optional float bounds.
+// Min and Max are inclusive. All specified bounds apply independently.
 type Float struct {
-	Min *float64
-	Max *float64
+	Min          *float64
+	Max          *float64
+	ExclusiveMin *float64
+	ExclusiveMax *float64
 }
 
 // Validate implements Rule.
@@ -260,6 +272,12 @@ func (r Float) Validate(n tree.Node, q string) error {
 	}
 	if r.Max != nil && f > *r.Max {
 		return fmt.Errorf("%s: value %v greater than max %v", q, f, *r.Max)
+	}
+	if r.ExclusiveMin != nil && f <= *r.ExclusiveMin {
+		return fmt.Errorf("%s: value %v not greater than exclusiveMin %v", q, f, *r.ExclusiveMin)
+	}
+	if r.ExclusiveMax != nil && f >= *r.ExclusiveMax {
+		return fmt.Errorf("%s: value %v not less than exclusiveMax %v", q, f, *r.ExclusiveMax)
 	}
 	return nil
 }

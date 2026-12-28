@@ -269,6 +269,10 @@ func TestInt(t *testing.T) {
 		{caseName: "min ok", rule: Int{Min: int64Ptr(0)}, n: tree.V(1)},
 		{caseName: "min violated", rule: Int{Min: int64Ptr(0)}, n: tree.V(-1), wantErrs: []string{".x: value -1 less than min 0"}},
 		{caseName: "max violated", rule: Int{Max: int64Ptr(10)}, n: tree.V(11), wantErrs: []string{".x: value 11 greater than max 10"}},
+		{caseName: "below exclusive min", rule: Int{ExclusiveMin: int64Ptr(0)}, n: tree.V(-1), wantErrs: []string{"not greater than exclusiveMin 0"}},
+		{caseName: "above exclusive max", rule: Int{ExclusiveMax: int64Ptr(1)}, n: tree.V(2), wantErrs: []string{"not less than exclusiveMax 1"}},
+		{caseName: "min stricter", rule: Int{Min: int64Ptr(2), ExclusiveMin: int64Ptr(0)}, n: tree.V(1), wantErrs: []string{"less than min 2"}},
+		{caseName: "exclusive max stricter", rule: Int{Max: int64Ptr(2), ExclusiveMax: int64Ptr(1)}, n: tree.V(1), wantErrs: []string{"not less than exclusiveMax 1"}},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.caseName, func(t *testing.T) {
@@ -292,6 +296,10 @@ func TestFloat(t *testing.T) {
 		{caseName: "NaN rejected", rule: Float{Min: f64Ptr(0.0)}, n: tree.V(math.NaN()), wantErrs: []string{".x: value NaN is not allowed"}},
 		{caseName: "min violated", rule: Float{Min: f64Ptr(0.0)}, n: tree.V(-0.5), wantErrs: []string{"less than min"}},
 		{caseName: "max violated", rule: Float{Max: f64Ptr(1.0)}, n: tree.V(1.5), wantErrs: []string{"greater than max"}},
+		{caseName: "below exclusive min", rule: Float{ExclusiveMin: f64Ptr(0)}, n: tree.V(-0.5), wantErrs: []string{"not greater than exclusiveMin 0"}},
+		{caseName: "above exclusive max", rule: Float{ExclusiveMax: f64Ptr(1)}, n: tree.V(1.5), wantErrs: []string{"not less than exclusiveMax 1"}},
+		{caseName: "exclusive min stricter", rule: Float{Min: f64Ptr(0), ExclusiveMin: f64Ptr(0)}, n: tree.V(0), wantErrs: []string{"not greater than exclusiveMin 0"}},
+		{caseName: "max stricter", rule: Float{Max: f64Ptr(1), ExclusiveMax: f64Ptr(2)}, n: tree.V(1.5), wantErrs: []string{"greater than max 1"}},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.caseName, func(t *testing.T) {
