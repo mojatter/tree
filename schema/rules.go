@@ -49,6 +49,53 @@ type Any struct{}
 // Validate implements Rule.
 func (Any) Validate(tree.Node, string) error { return nil }
 
+// Match applies a selector to the node itself. Selector is the expression
+// inside the brackets of a filter, e.g. ".min <= .max". A Nil node is skipped.
+type Match struct {
+	Selector string
+}
+
+// Validate implements Rule.
+func (r Match) Validate(n tree.Node, q string) error {
+	if n.IsNil() {
+		return nil
+	}
+	m, err := r.compile()
+	if err != nil {
+		return &ErrQuery{Query: q, Err: err}
+	}
+	return m.Validate(n, q)
+}
+
+type compiledMatch struct{ tree.Selector }
+
+func (r Match) compile() (compiledMatch, error) {
+	q, err := tree.ParseQuery("[" + r.Selector + "]")
+	if err != nil {
+		return compiledMatch{}, fmt.Errorf("invalid selector %q: %w", r.Selector, err)
+	}
+	// An index, an empty [] or a sequence of steps is not a selector.
+	s, ok := q.(tree.SelectQuery)
+	if !ok || s.Selector == nil {
+		return compiledMatch{}, fmt.Errorf("invalid selector %q", r.Selector)
+	}
+	return compiledMatch{s.Selector}, nil
+}
+
+func (r compiledMatch) Validate(n tree.Node, q string) error {
+	if n.IsNil() {
+		return nil
+	}
+	ok, err := r.Matches(n)
+	if err != nil {
+		return &ErrQuery{Query: q, Err: err}
+	}
+	if !ok {
+		return fmt.Errorf("%s: does not match %s", q, r.Selector)
+	}
+	return nil
+}
+
 // Require fires an error when the node is tree.Nil (query matched
 // nothing). It is the only rule that treats Nil as a violation.
 type Require struct{}
@@ -92,6 +139,10 @@ func (rs Or) Validate(n tree.Node, q string) error {
 		err := r.Validate(n, q)
 		if err == nil {
 			return nil
+		}
+		var qe *ErrQuery
+		if errors.As(err, &qe) {
+			return qe
 		}
 		errs = append(errs, err)
 	}
@@ -153,6 +204,10 @@ func (r Not) Validate(n tree.Node, q string) error {
 		return nil
 	}
 	if err := r.Rule.Validate(n, q); err != nil {
+		var qe *ErrQuery
+		if errors.As(err, &qe) {
+			return qe
+		}
 		return nil
 	}
 	return fmt.Errorf("%s: unexpected match", q)

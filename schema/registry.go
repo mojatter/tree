@@ -47,12 +47,13 @@ func NewRegistry() *Registry {
 }
 
 // BuiltinRegistry returns a Registry preloaded with the built-in rule
-// types: require, any, string, int, float, bool, array, map, and, or,
+// types: require, any, match, string, int, float, bool, array, map, and, or,
 // not, every.
 func BuiltinRegistry() *Registry {
 	r := NewRegistry()
 	r.Register("require", parseRequireSpec)
 	r.Register("any", parseAnySpec)
+	r.Register("match", parseMatchSpec, "selector")
 	r.Register("string", parseStringSpec, "enum", "regex", "minLen", "maxLen")
 	r.Register("int", parseIntSpec, "min", "max")
 	r.Register("float", parseFloatSpec, "min", "max")
@@ -183,6 +184,14 @@ func parseRequireSpec(_ tree.Node, _ *Registry) (Rule, error) {
 
 func parseAnySpec(_ tree.Node, _ *Registry) (Rule, error) {
 	return Any{}, nil
+}
+
+func parseMatchSpec(spec tree.Node, _ *Registry) (Rule, error) {
+	s, err := optStringVal(spec, "selector")
+	if err != nil {
+		return nil, err
+	}
+	return Match{Selector: s}.compile()
 }
 
 func parseStringSpec(spec tree.Node, _ *Registry) (Rule, error) {
