@@ -48,9 +48,11 @@
 //     each value of a map. Use it for nested structure or several
 //     rules per element.
 //   - [String]: string leaf with optional Enum, Regex, MinLen, MaxLen.
-//   - [Int]: integer-valued number with optional Min/Max; rejects NaN,
-//     Inf, fractional, and out-of-int64-range values.
-//   - [Float]: number leaf with optional Min/Max; rejects NaN.
+//   - [Int]: integer-valued number with optional Min/Max and
+//     ExclusiveMin/ExclusiveMax; rejects NaN, Inf, fractional, and
+//     out-of-int64-range values.
+//   - [Float]: number leaf with optional Min/Max and
+//     ExclusiveMin/ExclusiveMax; rejects NaN.
 //   - [Bool]: boolean leaf.
 //   - [Array]: array leaf with optional MinLen/MaxLen. Element rules
 //     go on separate "[]" queries.
