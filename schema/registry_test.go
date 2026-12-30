@@ -102,6 +102,16 @@ func TestRegistry_Parse(t *testing.T) {
 			wantErrs: []string{`"min" must be number, got string`},
 		},
 		{
+			caseName: "exclusive int min not integer",
+			spec:     tree.Map{"type": tree.V("int"), "exclusiveMin": tree.V(1.5)},
+			wantErrs: []string{`"exclusiveMin" must be integer`},
+		},
+		{
+			caseName: "exclusive float max string",
+			spec:     tree.Map{"type": tree.V("float"), "exclusiveMax": tree.V("one")},
+			wantErrs: []string{`"exclusiveMax" must be number, got string`},
+		},
+		{
 			caseName: "map keys not array",
 			spec:     tree.Map{"type": tree.V("map"), "keys": tree.V("name")},
 			wantErrs: []string{`"keys" must be array`},
@@ -202,6 +212,45 @@ func TestRegistry_Parse(t *testing.T) {
 		t.Run(tc.caseName, func(t *testing.T) {
 			_, err := r.Parse(tc.spec)
 			checkErrs(t, err, tc.wantErrs)
+		})
+	}
+}
+
+func TestRegistry_Parse_ExclusiveBounds(t *testing.T) {
+	spec, err := tree.UnmarshalYAML([]byte(`
+.days: {type: float, exclusiveMin: 0, exclusiveMax: 1.5}
+.count: {type: int, exclusiveMin: -1, exclusiveMax: 2}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := ParseQueryRules(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testCases := []struct {
+		caseName string
+		doc      tree.Map
+		wantErrs []string
+	}{
+		{
+			caseName: "inside",
+			doc:      tree.Map{"days": tree.V(0.5), "count": tree.V(0)},
+		},
+		{
+			caseName: "lower endpoints",
+			doc:      tree.Map{"days": tree.V(0), "count": tree.V(-1)},
+			wantErrs: []string{".count: value -1 not greater than exclusiveMin -1", ".days: value 0 not greater than exclusiveMin 0"},
+		},
+		{
+			caseName: "upper endpoints",
+			doc:      tree.Map{"days": tree.V(1.5), "count": tree.V(2)},
+			wantErrs: []string{".count: value 2 not less than exclusiveMax 2", ".days: value 1.5 not less than exclusiveMax 1.5"},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.caseName, func(t *testing.T) {
+			checkErrs(t, Validate(tc.doc, rules), tc.wantErrs)
 		})
 	}
 }

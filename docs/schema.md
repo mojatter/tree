@@ -248,8 +248,8 @@ resulting rule with `Required`.
 | `require` | *(none)* |
 | `any` | *(none)* |
 | `string` | `enum`, `regex`, `minLen`, `maxLen` |
-| `int` | `min`, `max` |
-| `float` | `min`, `max` |
+| `int` | `min`, `max`, `exclusiveMin`, `exclusiveMax` |
+| `float` | `min`, `max`, `exclusiveMin`, `exclusiveMax` |
 | `bool` | *(none)* |
 | `array` | `minLen`, `maxLen` |
 | `map` | `keys`, `keyedRules: {key: spec, ...}` |
@@ -264,6 +264,12 @@ messages name the data by its JSON type (`expected object, got
 boolean`), as `tree.Type.String` and `type()` do. Unknown
 fields on a spec are rejected. Field types are checked strictly —
 for example, `min: "0"` is an error, not coerced to `0`.
+
+For `int` and `float`, `min` and `max` include their endpoints.
+`exclusiveMin` requires a strictly greater value and `exclusiveMax`
+requires a strictly smaller value. All specified bounds apply independently.
+For example, `{type: float, exclusiveMin: 0, max: 1}` accepts 0.5 and 1
+and rejects 0.
 
 ### Closed object via `map.keyedRules`
 

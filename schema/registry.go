@@ -54,8 +54,8 @@ func BuiltinRegistry() *Registry {
 	r.Register("require", parseRequireSpec)
 	r.Register("any", parseAnySpec)
 	r.Register("string", parseStringSpec, "enum", "regex", "minLen", "maxLen")
-	r.Register("int", parseIntSpec, "min", "max")
-	r.Register("float", parseFloatSpec, "min", "max")
+	r.Register("int", parseIntSpec, "min", "max", "exclusiveMin", "exclusiveMax")
+	r.Register("float", parseFloatSpec, "min", "max", "exclusiveMin", "exclusiveMax")
 	r.Register("bool", parseBoolSpec)
 	r.Register("array", parseArraySpec, "minLen", "maxLen")
 	r.Register("map", parseMapSpec, "keys", "keyedRules")
@@ -220,6 +220,12 @@ func parseIntSpec(spec tree.Node, _ *Registry) (Rule, error) {
 	if r.Max, err = optInt64Ptr(spec, "max"); err != nil {
 		return nil, err
 	}
+	if r.ExclusiveMin, err = optInt64Ptr(spec, "exclusiveMin"); err != nil {
+		return nil, err
+	}
+	if r.ExclusiveMax, err = optInt64Ptr(spec, "exclusiveMax"); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 
@@ -230,6 +236,12 @@ func parseFloatSpec(spec tree.Node, _ *Registry) (Rule, error) {
 		return nil, err
 	}
 	if r.Max, err = optFloat64Ptr(spec, "max"); err != nil {
+		return nil, err
+	}
+	if r.ExclusiveMin, err = optFloat64Ptr(spec, "exclusiveMin"); err != nil {
+		return nil, err
+	}
+	if r.ExclusiveMax, err = optFloat64Ptr(spec, "exclusiveMax"); err != nil {
 		return nil, err
 	}
 	return r, nil
