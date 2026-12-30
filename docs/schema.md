@@ -91,7 +91,10 @@ To catch typos like `.nmae` in optional rules, call
 [`schema.Unmatched(doc, rules)`][Unmatched] in a test with a complete
 reference document. It lists the top-level queries that reach no values
 or only `null` values, sorted by query string. It does not run the rules
-or inspect nested rules.
+or inspect nested rules: to check the rules inside an `Every`, call
+`Unmatched` again with one complete element of the reference document
+and that `Every`'s `Rules`. For a mistyped key in `Map.KeyedRules`,
+`Validate` already reports the document's correct key as unknown.
 
 ## Closed object schemas with `Map.KeyedRules`
 
