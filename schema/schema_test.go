@@ -2,6 +2,7 @@ package schema
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -450,5 +451,54 @@ func checkErrs(t *testing.T, err error, wantErrs []string) {
 		if !strings.Contains(got[i], want) {
 			t.Errorf("error %d %q missing %q", i, got[i], want)
 		}
+	}
+}
+
+func TestUnmatched(t *testing.T) {
+	testCases := []struct {
+		caseName string
+		n        tree.Node
+		rules    QueryRules
+		want     []string
+	}{
+		{
+			caseName: "missing keys, nulls and empty selections are reported in order",
+			n:        tree.Map{"name": tree.V("alice"), "note": tree.Nil, "tags": tree.A()},
+			rules:    QueryRules{".tags[]": String{}, ".name": String{}, ".note": String{}, ".nmae": String{}},
+			want:     []string{".nmae", ".note", ".tags[]"},
+		},
+		{
+			caseName: "one non-null match suffices even if it fails the rule",
+			n:        tree.A(tree.Map{}, tree.Map{"x": tree.V(0)}, tree.Map{}),
+			rules:    QueryRules{".[].x": String{}, ".[].y": String{}},
+			want:     []string{".[].y"},
+		},
+		{
+			caseName: "nested queries are not inspected",
+			n:        tree.Map{"items": tree.A(tree.Map{})},
+			rules:    QueryRules{".items": Every{Rules: QueryRules{".missing": String{}}}},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.caseName, func(t *testing.T) {
+			got, err := Unmatched(tc.n, tc.rules)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Unmatched = %q; want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestUnmatched_ErrQuery(t *testing.T) {
+	got, err := Unmatched(tree.Map{}, QueryRules{".a": String{}, ".bad[": String{}})
+	var eq *ErrQuery
+	if !errors.As(err, &eq) || eq.Query != ".bad[" || eq.Err == nil {
+		t.Fatalf("got %v; want *ErrQuery for .bad[ with an underlying error", err)
+	}
+	if got != nil {
+		t.Errorf("got partial results %q; want nil", got)
 	}
 }

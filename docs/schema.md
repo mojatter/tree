@@ -87,6 +87,12 @@ err := schema.Validate(doc, schema.QueryRules{
 [`Float64Ptr`][Float64Ptr] exist so you can set `Min`/`Max` inline
 without a temporary variable.
 
+To catch typos like `.nmae` in optional rules, call
+[`schema.Unmatched(doc, rules)`][Unmatched] in a test with a complete
+reference document. It lists the top-level queries that reach no values
+or only `null` values, sorted by query string. It does not run the rules
+or inspect nested rules.
+
 ## Closed object schemas with `Map.KeyedRules`
 
 The flat `QueryRules` style is convenient for sparse assertions over a
@@ -454,7 +460,7 @@ Quick links into the [godoc][pkg] for readers who want the API
 reference alongside this guide.
 
 - **Core:** [`Validate`][Validate], [`ValidateWithPrefix`][ValidateWithPrefix],
-  [`QueryRules`][QueryRules], [`Rule`][Rule].
+  [`Unmatched`][Unmatched], [`QueryRules`][QueryRules], [`Rule`][Rule].
 - **Presence / composition:** [`Require`][Require],
   [`Required`][Required], [`Any`][Any], [`And`][And], [`Or`][Or],
   [`Not`][Not], [`Every`][Every].
@@ -470,6 +476,7 @@ reference alongside this guide.
 [pkg]: https://pkg.go.dev/github.com/mojatter/tree/schema
 [Validate]: https://pkg.go.dev/github.com/mojatter/tree/schema#Validate
 [ValidateWithPrefix]: https://pkg.go.dev/github.com/mojatter/tree/schema#ValidateWithPrefix
+[Unmatched]: https://pkg.go.dev/github.com/mojatter/tree/schema#Unmatched
 [QueryRules]: https://pkg.go.dev/github.com/mojatter/tree/schema#QueryRules
 [Rule]: https://pkg.go.dev/github.com/mojatter/tree/schema#Rule
 [Require]: https://pkg.go.dev/github.com/mojatter/tree/schema#Require

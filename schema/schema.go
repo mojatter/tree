@@ -75,6 +75,26 @@ func ValidateWithPrefix(n tree.Node, rules QueryRules, prefix string) error {
 	return errors.Join(errs...)
 }
 
+// Unmatched returns the top-level queries in rules that match no non-null
+// value in n, sorted by query string. A query that reaches only explicit
+// nulls also counts as unmatched. A malformed query returns an [*ErrQuery].
+//
+// Use Unmatched to test rules against a complete reference document.
+// It does not run the rules or inspect nested rules in [Every] or [Map].
+func Unmatched(n tree.Node, rules QueryRules) ([]string, error) {
+	var unmatched []string
+	for _, q := range slices.Sorted(maps.Keys(rules)) {
+		vs, err := tree.Find(n, q)
+		if err != nil {
+			return nil, &ErrQuery{Query: q, Err: err}
+		}
+		if !slices.ContainsFunc(vs, func(v tree.Node) bool { return !v.IsNil() }) {
+			unmatched = append(unmatched, q)
+		}
+	}
+	return unmatched, nil
+}
+
 // validateNode is the shared driver behind Validate and Every. prefix
 // is prepended to every display path and query key so nested element
 // validation (via Every) can attribute errors to .parent[i].child.
