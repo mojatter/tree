@@ -216,12 +216,8 @@ func (r Int) Validate(n tree.Node, q string) error {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return fmt.Errorf("%s: value %v is not an integer", q, f)
 	}
-	// int64 range check before conversion; values outside (MinInt64,
-	// MaxInt64] cannot be represented exactly as int64. Reported as
-	// "exceeds int64 range" rather than "not an integer" because such
-	// values are mathematically integers — the rejection is about
-	// representability, not integerness.
-	if f < math.MinInt64 || f > math.MaxInt64 {
+	// Such values are integers, so report the range rather than "not an integer".
+	if !inInt64Range(f) {
 		return fmt.Errorf("%s: value %v exceeds int64 range", q, f)
 	}
 	if f != math.Trunc(f) {
@@ -241,6 +237,11 @@ func (r Int) Validate(n tree.Node, q string) error {
 		return fmt.Errorf("%s: value %d not less than exclusiveMax %d", q, i, *r.ExclusiveMax)
 	}
 	return nil
+}
+
+// inInt64Range reports whether int64(f) is in range; float64(math.MaxInt64) rounds up to 1<<63.
+func inInt64Range(f float64) bool {
+	return f >= -(1<<63) && f < 1<<63
 }
 
 // Float matches any number with optional float bounds.
