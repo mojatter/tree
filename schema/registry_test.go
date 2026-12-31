@@ -9,7 +9,7 @@ import (
 
 func TestBuiltinRegistry(t *testing.T) {
 	r := BuiltinRegistry()
-	wantTypes := []string{"require", "any", "string", "int", "float", "bool", "array", "map", "and", "or", "not", "every"}
+	wantTypes := []string{"require", "any", "match", "string", "int", "float", "bool", "array", "map", "and", "or", "not", "every"}
 	for _, name := range wantTypes {
 		if _, ok := r.entries[name]; !ok {
 			t.Errorf("BuiltinRegistry missing %q", name)
@@ -72,6 +72,16 @@ func TestRegistry_Parse(t *testing.T) {
 			caseName: "required not bool",
 			spec:     tree.Map{"type": tree.V("string"), "required": tree.V("yes")},
 			wantErrs: []string{`"required" must be boolean, got string`},
+		},
+		{
+			caseName: "match requires a selector",
+			spec:     tree.Map{"type": tree.V("match")},
+			wantErrs: []string{"selector"},
+		},
+		{
+			caseName: "match needs a string",
+			spec:     tree.Map{"type": tree.V("match"), "selector": tree.V(1)},
+			wantErrs: []string{`"selector" must be string`},
 		},
 		{
 			caseName: "valid string",
@@ -350,6 +360,18 @@ func TestRegistry_Parse_Map_KeyedRules(t *testing.T) {
 	}
 }
 
+func TestParseQueryRules_Match(t *testing.T) {
+	rules, err := ParseQueryRules(tree.Map{
+		".range": tree.Map{"type": tree.V("match"), "selector": tree.V(".min <= .max")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkErrs(t, Validate(tree.Map{}, rules), nil)
+	doc := tree.Map{"range": tree.Map{"min": tree.V(4), "max": tree.V(2)}}
+	checkErrs(t, Validate(doc, rules), []string{".range: does not match (.min <= .max)"})
+}
+
 func TestRegistry_Parse_Require(t *testing.T) {
 	r := BuiltinRegistry()
 	rule, err := r.Parse(tree.Map{"type": tree.V("require")})
@@ -405,6 +427,11 @@ func TestParseQueryRules(t *testing.T) {
 		spec     tree.Node
 		wantErrs []string
 	}{
+		{
+			caseName: "malformed match selector fails on load",
+			spec:     tree.Map{".range": tree.Map{"type": tree.V("match"), "selector": tree.V(".min <=")}},
+			wantErrs: []string{".range: invalid selector"},
+		},
 		{
 			caseName: "spec not a map",
 			spec:     tree.V("x"),

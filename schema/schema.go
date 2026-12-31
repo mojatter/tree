@@ -117,8 +117,20 @@ func validateNode(n tree.Node, rules QueryRules, prefix string) ([]error, *ErrQu
 		if firstEach(fq) >= 0 {
 			text = fq.String() // one spelling for the expanded and unexpanded paths of a rule
 		}
-		sub, err := validateSteps(n, fq, prefix, text, rules[q])
+		// Parse a Match selector once before [] expands into individual nodes.
+		rule := rules[q]
+		if m, ok := rule.(Match); ok {
+			rule, err = m.compile()
+			if err != nil {
+				return nil, &ErrQuery{Query: joinPath(prefix, q), Err: err}
+			}
+		}
+		sub, err := validateSteps(n, fq, prefix, text, rule)
 		if err != nil {
+			var qe *ErrQuery
+			if errors.As(err, &qe) {
+				return nil, qe
+			}
 			return nil, &ErrQuery{Query: joinPath(prefix, q), Err: err}
 		}
 		errs = append(errs, sub...)
@@ -143,6 +155,10 @@ func validateSteps(n tree.Node, fq tree.FilterQuery, prefix, text string, r Rule
 		display := joinPath(prefix, text)
 		for _, v := range vs {
 			if err := r.Validate(v, display); err != nil {
+				var qe *ErrQuery
+				if errors.As(err, &qe) {
+					return nil, qe
+				}
 				errs = append(errs, err)
 			}
 		}

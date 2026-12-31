@@ -21,6 +21,7 @@ set of rules keyed by tree queries.
 - [Nested validation with `Every`](#nested-validation-with-every)
 - [`"[]"` vs `Every`](#-vs-every)
 - [Filter queries and where they fall short](#filter-queries-and-where-they-fall-short)
+- [Cross-field checks with `Match`](#cross-field-checks-with-match)
 - [Nil semantics](#nil-semantics)
 - [Loading rules from YAML / JSON](#loading-rules-from-yaml--json)
 - [Custom rule types](#custom-rule-types)
@@ -215,6 +216,28 @@ parent array/map in `Every`. Filter queries are great for the
 `tree.Find` side (selecting nodes to read) but clash with
 validation's need for attribution.
 
+## Cross-field checks with `Match`
+
+[`Match`][Match] evaluates a selector on the node reached by the rule query.
+Write the selector as you would inside a filter, omitting the outer brackets.
+
+```go
+rules := schema.QueryRules{
+    ".range":    schema.Match{Selector: ".min <= .max"},
+    ".ranges[]": schema.Match{Selector: ".min <= .max"},
+}
+```
+
+The first rule checks one object. The second checks each array element
+and can report `.ranges[1]: does not match (.min <= .max)`.
+Both skip a missing node. If only one field is missing, the ordered
+comparison fails. Use `.max == null or .min <= .max` for an optional maximum.
+
+Selectors also support methods and nested filters. For example,
+`.stages == .stages.sort(.at)` checks that the stages are in order.
+An invalid selector produces an [`*ErrQuery`][ErrQuery] in Go.
+The YAML and JSON loaders check selector syntax when loading the rules.
+
 ## Nil semantics
 
 When a query yields no matches, the rule is invoked with `tree.Nil`.
@@ -256,6 +279,7 @@ resulting rule with `Required`.
 | ---- | ------ |
 | `require` | *(none)* |
 | `any` | *(none)* |
+| `match` | `selector` (required), e.g. `{type: match, selector: ".min <= .max"}` |
 | `string` | `enum`, `regex`, `minLen`, `maxLen` |
 | `int` | `min`, `max`, `exclusiveMin`, `exclusiveMax` |
 | `float` | `min`, `max`, `exclusiveMin`, `exclusiveMax` |
@@ -467,7 +491,7 @@ reference alongside this guide.
 - **Presence / composition:** [`Require`][Require],
   [`Required`][Required], [`Any`][Any], [`And`][And], [`Or`][Or],
   [`Not`][Not], [`Every`][Every].
-- **Leaf rules:** [`String`][String], [`Int`][Int], [`Float`][Float],
+- **Leaf rules:** [`Match`][Match], [`String`][String], [`Int`][Int], [`Float`][Float],
   [`Bool`][Bool], [`Array`][Array], [`Map`][Map].
 - **Helpers:** [`IntPtr`][IntPtr], [`Int64Ptr`][Int64Ptr],
   [`Float64Ptr`][Float64Ptr].
@@ -485,6 +509,7 @@ reference alongside this guide.
 [Require]: https://pkg.go.dev/github.com/mojatter/tree/schema#Require
 [Required]: https://pkg.go.dev/github.com/mojatter/tree/schema#Required
 [Any]: https://pkg.go.dev/github.com/mojatter/tree/schema#Any
+[Match]: https://pkg.go.dev/github.com/mojatter/tree/schema#Match
 [And]: https://pkg.go.dev/github.com/mojatter/tree/schema#And
 [Or]: https://pkg.go.dev/github.com/mojatter/tree/schema#Or
 [Not]: https://pkg.go.dev/github.com/mojatter/tree/schema#Not

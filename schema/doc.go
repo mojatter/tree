@@ -41,6 +41,8 @@
 //   - [Require]: fires when the node is Nil.
 //   - [Any]: pass-through; useful as a "key allowed but not validated"
 //     entry inside [Map.KeyedRules].
+//   - [Match]: apply a selector to the matched node, for example to
+//     compare two fields of an object with ".min <= .max".
 //   - [And]: passes when every child passes; collects all errors.
 //   - [Or]: passes when at least one child passes.
 //   - [Not]: passes when the inner rule fails; skips Nil.

@@ -13,6 +13,41 @@ func intPtr(v int) *int         { return &v }
 func int64Ptr(v int64) *int64   { return &v }
 func f64Ptr(v float64) *float64 { return &v }
 
+func TestMatch(t *testing.T) {
+	const bounds = ".min <= .max"
+	testCases := []struct {
+		caseName string
+		selector string
+		n        tree.Node
+		wantErrs []string
+	}{
+		{caseName: "absent node", selector: bounds, n: tree.Nil},
+		{caseName: "equal", selector: bounds, n: tree.Map{"min": tree.V(1), "max": tree.V(1)}},
+		{
+			caseName: "missing side", selector: bounds, n: tree.Map{"min": tree.V(1)},
+			wantErrs: []string{".range: does not match (.min <= .max)"},
+		},
+		{
+			caseName: "optional side", selector: ".max == null or .min <= .max",
+			n: tree.Map{"min": tree.V(1)},
+		},
+		{
+			caseName: "nested filter", selector: ".items[.active and .price > 0]",
+			n: tree.Map{"items": tree.A(tree.Map{"active": tree.V(true), "price": tree.V(2)})},
+		},
+		{
+			caseName: "unordered", selector: ".stages == .stages.sort(.at)",
+			n:        tree.Map{"stages": tree.A(tree.Map{"at": tree.V(2)}, tree.Map{"at": tree.V(1)})},
+			wantErrs: []string{".range: does not match"},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.caseName, func(t *testing.T) {
+			checkErrs(t, Match{Selector: tc.selector}.Validate(tc.n, ".range"), tc.wantErrs)
+		})
+	}
+}
+
 func TestAny(t *testing.T) {
 	testCases := []struct {
 		caseName string

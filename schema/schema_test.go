@@ -37,6 +37,15 @@ func TestValidate(t *testing.T) {
 			rules:    QueryRules{".missing": String{}},
 		},
 		{
+			caseName: "match names the failing element",
+			n: tree.Map{"ranges": tree.A(
+				tree.Map{"min": tree.V(1), "max": tree.V(2)},
+				tree.Map{"min": tree.V(3), "max": tree.V(2)},
+			)},
+			rules:    QueryRules{".ranges[]": Match{Selector: ".min <= .max"}},
+			wantErrs: []string{".ranges[1]: does not match (.min <= .max)"},
+		},
+		{
 			caseName: "[] in the middle names each element",
 			n:        tree.Map{"arr": tree.A(tree.Map{}, tree.Map{}, tree.Map{"k": tree.V(1)})},
 			rules:    QueryRules{".arr[].k": Required(String{})},
@@ -365,6 +374,30 @@ func TestValidate_ErrQuery(t *testing.T) {
 		rules     QueryRules
 		wantQuery string
 	}{
+		{
+			caseName:  "malformed selector even with no elements",
+			n:         tree.Map{"ok": tree.V(1), "x": tree.A()},
+			rules:     QueryRules{".ok": String{}, ".x[]": Match{Selector: ".min <="}},
+			wantQuery: ".x[]",
+		},
+		{
+			caseName:  "selector execution error includes element index",
+			n:         tree.Map{"x": tree.A(tree.Map{"values": tree.A(1, 2)})},
+			rules:     QueryRules{".x[]": Match{Selector: ".values[] < 3"}},
+			wantQuery: ".x[0]",
+		},
+		{
+			caseName:  "not cannot invert a selector syntax error",
+			n:         tree.Map{},
+			rules:     QueryRules{".": Not{Rule: Match{Selector: ".a][.b"}}},
+			wantQuery: ".",
+		},
+		{
+			caseName:  "or cannot mask an index used as a selector",
+			n:         tree.Map{},
+			rules:     QueryRules{".": Or{Match{Selector: "1"}, Any{}}},
+			wantQuery: ".",
+		},
 		{
 			caseName:  "malformed top-level query fails fast",
 			n:         tree.Map{"ok": tree.V("x")},
