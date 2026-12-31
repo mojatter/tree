@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -95,6 +96,20 @@ func TestRegistry_Parse(t *testing.T) {
 			caseName: "int min not integer",
 			spec:     tree.Map{"type": tree.V("int"), "min": tree.V(1.5)},
 			wantErrs: []string{`"min" must be integer`},
+		},
+		{
+			caseName: "int max 2^63",
+			spec:     tree.Map{"type": tree.V("int"), "max": tree.V(float64(1 << 63))},
+			wantErrs: []string{`"max" must be integer, got 9.223372036854776e+18`},
+		},
+		{
+			caseName: "int min int64 min",
+			spec:     tree.Map{"type": tree.V("int"), "min": tree.V(float64(math.MinInt64))},
+		},
+		{
+			caseName: "string maxLen 2^63",
+			spec:     tree.Map{"type": tree.V("string"), "maxLen": tree.V(float64(1 << 63))},
+			wantErrs: []string{`"maxLen" must be integer, got 9.223372036854776e+18`},
 		},
 		{
 			caseName: "float min string",

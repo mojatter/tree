@@ -3,6 +3,7 @@ package schema
 import (
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 
@@ -417,18 +418,14 @@ func optBoolPtr(spec tree.Node, key string) (*bool, error) {
 }
 
 func optIntPtr(spec tree.Node, key string) (*int, error) {
-	n := spec.Get(key)
-	if n.IsNil() {
-		return nil, nil
+	p, err := optInt64Ptr(spec, key)
+	if p == nil || err != nil {
+		return nil, err
 	}
-	if !n.Type().IsNumberValue() {
-		return nil, fmt.Errorf("%q must be integer, got %s", key, n.Type())
+	v := int(*p)
+	if int64(v) != *p { // int may be 32-bit
+		return nil, fmt.Errorf("%q must be integer, got %v", key, float64(*p))
 	}
-	f := n.Value().Float64()
-	if f != float64(int64(f)) {
-		return nil, fmt.Errorf("%q must be integer, got %v", key, f)
-	}
-	v := n.Value().Int()
 	return &v, nil
 }
 
@@ -441,7 +438,7 @@ func optInt64Ptr(spec tree.Node, key string) (*int64, error) {
 		return nil, fmt.Errorf("%q must be integer, got %s", key, n.Type())
 	}
 	f := n.Value().Float64()
-	if f != float64(int64(f)) {
+	if !inInt64Range(f) || f != math.Trunc(f) {
 		return nil, fmt.Errorf("%q must be integer, got %v", key, f)
 	}
 	v := n.Value().Int64()
